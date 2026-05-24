@@ -1,36 +1,148 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Allo Inventory Reservation System
 
-## Getting Started
+## Overview
 
-First, run the development server:
+This project implements an inventory reservation system for multi-warehouse retail and D2C platforms.
 
-```bash
+The system prevents overselling during checkout by introducing temporary stock reservations.
+
+Flow:
+
+1. Customer reserves stock during checkout
+2. Inventory is temporarily held
+3. Payment success → reservation confirmed
+4. Payment failure/cancel → reservation released
+5. Expired reservations return inventory automatically
+
+---
+
+## Tech Stack
+
+* Next.js (App Router)
+* TypeScript
+* Prisma
+* Neon PostgreSQL
+* Tailwind CSS
+* Vercel
+
+---
+
+## Features
+
+### Data Model
+
+Entities:
+
+* Product
+* Warehouse
+* Inventory
+* Reservation
+
+Reservation states:
+
+* PENDING
+* CONFIRMED
+* RELEASED
+
+Inventory tracks:
+
+* totalStock
+* reservedStock
+
+---
+
+## API Endpoints
+
+### GET /api/products
+
+Returns product inventory and available stock.
+
+### GET /api/warehouses
+
+Returns warehouses.
+
+### POST /api/reservations
+
+Creates inventory reservation.
+
+Returns:
+
+* 409 if inventory unavailable
+
+### POST /api/reservations/:id/confirm
+
+Confirms reservation.
+
+Returns:
+
+* 410 if reservation expired
+
+### POST /api/reservations/:id/release
+
+Releases reservation.
+
+---
+
+## Concurrency Handling
+
+The reservation endpoint uses database transactions with row locking (`SELECT ... FOR UPDATE`).
+
+This guarantees:
+
+* Two simultaneous requests cannot reserve the same final unit.
+* One request succeeds.
+* Remaining requests receive 409 Conflict.
+
+---
+
+## Expiry Mechanism
+
+Current implementation uses expiration timestamps (`expiresAt`) and validation during confirmation.
+
+Production improvement:
+
+* Vercel Cron Job or background worker to automatically release expired reservations.
+
+---
+
+## Local Setup
+
+Clone repository:
+
+git clone <repository-url>
+
+Install dependencies:
+
+npm install
+
+Environment variables:
+
+DATABASE_URL=<neon_database_url>
+
+Generate Prisma client:
+
+npx prisma generate
+
+Run migrations:
+
+npx prisma migrate dev
+
+Seed database:
+
+npx tsx prisma/seed.ts
+
+Run application:
+
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tradeoffs / Improvements
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Future improvements:
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+* Redis distributed locking
+* Idempotency support
+* Background cleanup workers
+* Better frontend error handling
+* Reservation history dashboard
